@@ -242,8 +242,67 @@ function formatTime(sec) {
 
 function renderWorkouts() {
   const container = document.getElementById("workout-list");
+  const shortcutContainer = document.getElementById("active-challenges-shortcut");
+  const shortcutList = document.getElementById("shortcut-list");
+  
+  // Очищаем все контейнеры перед новой отрисовкой
   container.innerHTML = "";
+  shortcutList.innerHTML = "";
+  shortcutContainer.style.display = "none";
 
+  // === ЭТАП 1: ГЕНЕРАЦИЯ БЛОКА БЫСТРОГО ДОСТУПА ===
+  let hasActiveShortcuts = false;
+
+  appData.challenges.forEach((ch) => {
+    const prog = userProgress[ch.id] || { currentDay: 1 };
+    
+    // Челлендж считается начатым, если день больше 1, но еще не превысил 30 дней
+    if (prog.currentDay > 1 && prog.currentDay <= 30) {
+      hasActiveShortcuts = true;
+      
+      const todayTarget = ch.days[String(prog.currentDay)];
+      const isRest = todayTarget === "rest";
+
+      let displayTarget = todayTarget;
+      if (!isRest && String(todayTarget).includes("-")) {
+        displayTarget = String(todayTarget).replace(/-/g, " - ") + ` ${ch.unit}`;
+      } else if (!isRest) {
+        displayTarget = `${todayTarget} ${ch.unit}`;
+      } else {
+        displayTarget = "День восстановления";
+      }
+
+      // Создаем компактную карточку для быстрого доступа
+      const card = document.createElement("div");
+      card.className = "card";
+      card.style.borderColor = "var(--primary-color)"; // Выделяем рамку бирюзовым цветом
+      card.style.background = "linear-gradient(145deg, #1f1f1f, #1a1a1a)";
+
+      card.innerHTML = `
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <h3 style="font-size: 15px; max-width: 70%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${ch.title}</h3>
+            <span style="font-size: 11px; background: rgba(0, 221, 255, 0.1); color: var(--primary-color); padding: 2px 6px; border-radius: 4px; font-weight: bold;">
+              День ${prog.currentDay}/30
+            </span>
+          </div>
+          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
+            Цель на сегодня: <strong style="color: ${isRest ? "var(--success-color)" : "#fff"}">${displayTarget}</strong>
+          </p>
+          <button class="btn" style="padding: 8px 12px; font-size: 13px;" onclick="startWorkout('${ch.id}', ${prog.currentDay}, '${todayTarget}', '${ch.category}')">
+              ${isRest ? "Пропустить отдых" : "Продолжить тренировку"}
+          </button>
+      `;
+      shortcutList.appendChild(card);
+    }
+  });
+
+  // Если нашли хотя бы один начатый челлендж — плавно показываем блок через GSAP
+  if (hasActiveShortcuts) {
+    shortcutContainer.style.display = "block";
+    gsap.fromTo(shortcutContainer, { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.3 });
+  }
+
+  // === ЭТАП 2: ГЕНЕРАЦИЯ ОСНОВНОГО АККОРДЕОНА КАТЕГОРИЙ ===
   const groups = {};
   appData.challenges.forEach((ch) => {
     const groupName = ch.group || "Спорт";
@@ -275,8 +334,7 @@ function renderWorkouts() {
 
         let displayTarget = todayTarget;
         if (!isRest && String(todayTarget).includes("-")) {
-          displayTarget =
-            String(todayTarget).replace(/-/g, " - ") + ` ${ch.unit}`;
+          displayTarget = String(todayTarget).replace(/-/g, " - ") + ` ${ch.unit}`;
         } else if (!isRest) {
           displayTarget = `${todayTarget} ${ch.unit}`;
         } else {
@@ -295,49 +353,30 @@ function renderWorkouts() {
       content.appendChild(card);
     });
 
+    // Анимированная логика аккордеона «один открытый таб»
     header.addEventListener("click", () => {
       const isOpen = content.classList.contains("open");
       const parentContainer = document.getElementById("workout-list");
 
-      // 1. Сначала плавно ЗАКРЫВАЕМ все остальные открытые категории
-      parentContainer
-        .querySelectorAll(".category-content.open")
-        .forEach((openContent) => {
-          if (openContent !== content) {
-            gsap.to(openContent, {
-              height: 0,
-              opacity: 0,
-              duration: 0.3,
-              ease: "power2.inOut",
-            });
-            openContent.classList.remove("open");
-            // Находим кнопку этой категории и убираем класс open у стрелочки
-            openContent.previousElementSibling.classList.remove("open");
-          }
-        });
+      parentContainer.querySelectorAll('.category-content.open').forEach(openContent => {
+        if (openContent !== content) {
+          gsap.to(openContent, { height: 0, opacity: 0, duration: 0.3, ease: "power2.inOut" });
+          openContent.classList.remove('open');
+          openContent.previousElementSibling.classList.remove('open');
+        }
+      });
 
-      // 2. Управляем текущей выбранной категорией
       if (!isOpen) {
         content.classList.add("open");
         header.classList.add("open");
-
-        // Мгновенно включаем авто-высоту, замеряем её и анимируем от 0 до оригинального размера
-        gsap.fromTo(
-          content,
+        gsap.fromTo(content, 
           { height: 0, opacity: 0 },
-          { height: "auto", opacity: 1, duration: 0.4, ease: "power2.out" },
+          { height: "auto", opacity: 1, duration: 0.4, ease: "power2.out" }
         );
       } else {
         content.classList.remove("open");
         header.classList.remove("open");
-
-        // Плавно схлопываем текущую категорию до 0
-        gsap.to(content, {
-          height: 0,
-          opacity: 0,
-          duration: 0.3,
-          ease: "power2.inOut",
-        });
+        gsap.to(content, { height: 0, opacity: 0, duration: 0.3, ease: "power2.inOut" });
       }
     });
 
