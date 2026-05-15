@@ -334,3 +334,61 @@ main {
   word-wrap: break-word; /* Автоматический перенос длинных цепочек подходов (например, 10-10-10-10-10) */
   box-sizing: border-box;
 }
+
+/* Ячейка дня в календаре активности */
+.grid-day-cell {
+  aspect-ratio: 1; /* Делает квадраты идеально ровными */
+  background-color: #222;
+  border: 1px solid #333;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: bold;
+  color: #666;
+  position: relative;
+  transition: transform 0.2s, background-color 0.2s;
+}
+
+.grid-day-cell strong {
+  font-size: 12px;
+}
+
+/* Статусы выполнения */
+.grid-day-cell.completed {
+  background-color: #2d572c; /* Насыщенный зеленый */
+  border-color: #478e46;
+  color: #fff;
+}
+
+.grid-day-cell.rest-day {
+  background-color: #1f3a52; /* Приглушенный синий для дней отдыха */
+  border-color: #315c82;
+  color: #8ab4f8;
+}
+
+.grid-day-cell.active-day {
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+/* Стилизация анимированного тумблера-переключателя */
+.switch input:checked + .slider {
+  background-color: var(--primary-color);
+}
+.switch .slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .3s;
+  border-radius: 50%;
+}
+.switch input:checked + .slider:before {
+  transform: translateX(22px);
+}
