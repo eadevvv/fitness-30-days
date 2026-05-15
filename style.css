@@ -1,0 +1,336 @@
+:root {
+  --bg-color: #121212;
+  --surface-color: #1f1f1f;
+  --primary-color: #0df;
+  --text-color: #ffffff;
+  --text-muted: #aaaaaa;
+  --danger-color: #ff3b30;
+  --success-color: #34c759;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  padding-bottom: 75px;
+}
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+header {
+  background-color: var(--surface-color);
+  padding: 15px;
+  border-bottom: 1px solid #333;
+}
+.header-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  max-width: 600px;
+  margin: 0 auto;
+}
+main {
+  padding: 10px; /* Слегка уменьшаем боковые отступы на мобильных экранах */
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.streak-badge {
+  background: #2c2c2e;
+  padding: 5px 12px;
+  border-radius: 15px;
+  font-weight: bold;
+  color: #ff9500;
+  border: 1px solid #3a3a3c;
+  font-size: 14px;
+}
+
+.tab-content {
+  display: none;
+}
+.tab-content.active {
+  display: block;
+}
+
+.card {
+  background-color: var(--surface-color);
+  padding: 12px; /* Чуть компактнее отступы внутри карточки */
+  border-radius: 10px;
+  margin-bottom: 15px;
+  border: 1px solid #2d2d2d;
+  width: 100%;
+  box-sizing: border-box; /* Защита от вылезания padding наружу */
+}
+.card h3 {
+  margin-bottom: 5px;
+}
+.card p {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.btn {
+  background-color: var(--primary-color);
+  color: #000;
+  border: none;
+  padding: 12px 15px;
+  border-radius: 6px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+  transition: opacity 0.2s;
+  font-size: 14px;
+}
+.btn:active {
+  opacity: 0.7;
+}
+.btn-danger {
+  background-color: var(--danger-color);
+  color: #fff;
+}
+.btn-success {
+  background-color: var(--success-color);
+  color: #fff;
+}
+
+.tab-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  background-color: var(--surface-color);
+  display: flex;
+  border-top: 1px solid #333;
+  z-index: 999;
+}
+.tab-bar .tab-btn {
+  flex: 1;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.tab-bar .tab-btn.active {
+  color: var(--primary-color);
+  font-weight: bold;
+}
+
+.settings-group {
+  background: var(--surface-color);
+  padding: 15px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  border: 1px solid #2d2d2d;
+}
+.settings-group h3 {
+  margin-bottom: 15px;
+  font-size: 16px;
+  border-bottom: 1px solid #333;
+  padding-bottom: 5px;
+}
+.settings-sub-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #2d2d2d;
+}
+.settings-sub-row:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+.btn-sm {
+  width: auto;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.9);
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+.modal.active {
+  display: flex;
+}
+.modal-content {
+  background: var(--surface-color);
+  padding: 25px;
+  border-radius: 15px;
+  width: 100%;
+  max-width: 400px;
+  text-align: center;
+  border: 1px solid #333;
+}
+#modal-action-zone {
+  font-weight: bold;
+  margin: 25px 0;
+  color: var(--primary-color);
+  min-height: 90px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-buttons .btn {
+  margin-top: 10px;
+}
+.chart-container {
+  position: relative;
+  width: 100%;
+  height: 320px;
+}
+
+/* Стилизация таблицы подробностей */
+.info-table-container {
+  width: 100%;
+  overflow-x: auto; /* Включает аккуратную прокрутку ТОЛЬКО для таблицы, если текст экстремально длинный */
+  -webkit-overflow-scrolling: touch; /* Делает скролл таблицы на iOS плавным */
+  margin-top: 10px;
+  border-radius: 6px;
+}
+.info-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 11px;
+  text-align: center;
+}
+.info-table td {
+  border: 1px solid #333;
+  padding: 4px 2px; /* Минимальные отступы внутри ячеек */
+  text-align: center;
+  width: 20%; /* Жестко 5 колонок по 20% ширины */
+  color: #ccc;
+  line-height: 1.2;
+  word-wrap: break-word; /* Автоматический перенос длинных цепочек подходов (например, 10-10-10-10-10) */
+  box-sizing: border-box;
+}
+.info-table td strong {
+  color: var(--primary-color);
+  display: inline-block;
+  margin-bottom: 2px;
+}
+/* Универсальный контейнер группы */
+.category-wrapper {
+  margin-bottom: 12px;
+}
+
+/* Кнопка-заголовок аккордеона */
+.category-header {
+  background-color: var(--surface-color);
+  color: #fff;
+  padding: 14px 18px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #2d2d2d;
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: background-color 0.2s;
+}
+
+.category-header:active {
+  background-color: #2a2a2a;
+}
+
+/* Иконка стрелочки-индикатора */
+.category-arrow {
+  transition: transform 0.2s;
+  font-size: 12px;
+  color: var(--primary-color);
+}
+
+.category-header.open .category-arrow {
+  transform: rotate(90deg);
+}
+
+/* Скрытый контент внутри категории */
+/* Контейнер для карточек внутри категории */
+.category-content {
+  height: 0; /* По умолчанию категория полностью схлопнута */
+  overflow: hidden; /* Скрываем вылезающие карточки */
+  opacity: 0; /* Делаем контент прозрачным */
+  will-change: height, opacity;
+}
+
+/* Этот класс теперь НЕ переключает display, а служит лишь маркером состояния для JS */
+.category-content.open {
+  /* Оставляем пустым, управление полностью переходит к GSAP */
+}
+
+/* Компактная таблица для вкладки Инфо */
+.info-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 5px;
+  font-size: 11px;
+}
+.info-table td {
+  border: 1px solid #333;
+  padding: 6px 4px;
+  text-align: center;
+  width: 20%;
+  color: #ccc;
+  line-height: 1.3;
+}
+.info-table strong {
+  color: var(--primary-color);
+}
+
+/* Базовое состояние для ВСЕХ вкладок */
+.tab-content {
+  display: none;
+  opacity: 0;
+  transform: translateY(15px);
+  will-change: opacity, transform;
+}
+
+/* Исправление бага: принудительно делаем активную вкладку видимой при старте */
+.tab-content.active {
+  display: block;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.info-table td {
+  border: 1px solid #333;
+  padding: 4px 2px; /* Минимальные отступы внутри ячеек */
+  text-align: center;
+  width: 20%; /* Жестко 5 колонок по 20% ширины */
+  color: #ccc;
+  line-height: 1.2;
+  word-wrap: break-word; /* Автоматический перенос длинных цепочек подходов (например, 10-10-10-10-10) */
+  box-sizing: border-box;
+}

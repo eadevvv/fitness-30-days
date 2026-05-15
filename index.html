@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>30-дневные фитнес-челленджи</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="manifest" href="manifest.json" />
+    <script src="chart.umd.min.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="header-container">
+        <h1 id="page-title">Тренировки</h1>
+        <div
+          id="streak-counter"
+          class="streak-badge"
+          title="Серия дней непрерывных тренировок"
+        >
+          🔥 0
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Таб 1: Тренировки -->
+      <section id="tab-workouts" class="tab-content active">
+        <!-- НОВЫЙ БЛОК: Контейнер для начатых челленджей быстрого доступа -->
+        <div
+          id="active-challenges-shortcut"
+          style="margin-bottom: 20px; display: none"
+        >
+          <h2
+            style="
+              font-size: 18px;
+              margin-bottom: 12px;
+              color: var(--primary-color);
+              display: flex;
+              align-items: center;
+              gap: 8px;
+            "
+          >
+            ⚡ Мои челленджи
+          </h2>
+          <div id="shortcut-list"></div>
+          <div
+            style="
+              height: 1px;
+              background: #2d2d2d;
+              margin-top: 20px;
+              margin-bottom: 10px;
+            "
+          ></div>
+        </div>
+
+        <!-- Основной список категорий (аккордеон) -->
+        <div id="workout-list"></div>
+      </section>
+
+      <!-- Таб 2: Описание челленджей -->
+      <section id="tab-info" class="tab-content">
+        <div id="info-list"></div>
+      </section>
+
+      <!-- Таб 3: Прогресс -->
+      <section id="tab-progress" class="tab-content">
+        <div class="chart-container">
+          <canvas id="progressChart"></canvas>
+        </div>
+      </section>
+
+      <!-- Таб 4: Настройки -->
+      <section id="tab-settings" class="tab-content">
+        <div class="settings-group">
+          <h3>Уведомления</h3>
+          <button id="btn-notification" class="btn">
+            Включить напоминания
+          </button>
+        </div>
+
+        <div class="settings-group">
+          <h3>Резервное копирование</h3>
+          <button
+            id="btn-export"
+            class="btn"
+            style="margin-bottom: 10px; background-color: #5ac8fa; color: #000"
+          >
+            Экспортировать прогресс (Скачать)
+          </button>
+          <button
+            id="btn-trigger-import"
+            class="btn"
+            style="background-color: #34c759; color: #000"
+          >
+            Импортировать прогресс (Загрузить)
+          </button>
+          <input
+            type="file"
+            id="file-import"
+            accept=".json"
+            style="display: none"
+          />
+        </div>
+
+        <div class="settings-group">
+          <h3>Управление данными</h3>
+          <button id="btn-reset-all" class="btn btn-danger">
+            Сбросить ВСЮ статистику
+          </button>
+          <div id="reset-individual-list"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Модальное окно активной тренировки -->
+    <div id="workout-modal" class="modal">
+      <div class="modal-content">
+        <h2 id="modal-title">Название упражнения</h2>
+        <p id="modal-day">День 1</p>
+        <div id="modal-action-zone"></div>
+        <div class="modal-buttons">
+          <button id="btn-finish-workout" class="btn btn-success">
+            Закончить тренировку
+          </button>
+          <button id="btn-cancel-workout" class="btn btn-danger">
+            Прервать без сохранения
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Таб-бар навигации -->
+    <nav class="tab-bar">
+      <button class="tab-btn active" data-tab="tab-workouts">
+        🏋️ Тренировки
+      </button>
+      <button class="tab-btn" data-tab="tab-info">ℹ️ Инфо</button>
+      <button class="tab-btn" data-tab="tab-progress">📊 Прогресс</button>
+      <button class="tab-btn" data-tab="tab-settings">⚙️ Настройки</button>
+    </nav>
+
+    <script src="gsap.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
