@@ -53,6 +53,33 @@
           ></div>
         </div>
 
+        <div
+          id="favorites-challenges-section"
+          style="margin-bottom: 20px; display: none"
+        >
+          <h2
+            style="
+              font-size: 18px;
+              margin-bottom: 12px;
+              color: #ffcc00;
+              display: flex;
+              align-items: center;
+              gap: 8px;
+            "
+          >
+            ⭐ Избранные программы
+          </h2>
+          <div id="favorites-list"></div>
+          <div
+            style="
+              height: 1px;
+              background: #2d2d2d;
+              margin-top: 20px;
+              margin-bottom: 10px;
+            "
+          ></div>
+        </div>
+
         <!-- Основной список категорий (аккордеон) -->
         <div id="workout-list"></div>
       </section>
@@ -63,8 +90,32 @@
       </section>
 
       <!-- Таб 3: Прогресс -->
-      <!-- Таб 3: Прогресс -->
       <section id="tab-progress" class="tab-content">
+        <div
+          class="achievements-container"
+          style="
+            margin-bottom: 25px;
+            background: var(--surface-color);
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #2d2d2d;
+          "
+        >
+          <h3 style="font-size: 15px; margin-bottom: 15px; color: #fff">
+            🏆 Личные достижения
+          </h3>
+          <div
+            id="achievements-list"
+            style="
+              display: grid;
+              grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+              gap: 10px;
+            "
+          >
+            <!-- Сюда JS добавит карточки наград -->
+          </div>
+        </div>
+
         <!-- Блок сетки активности -->
         <div
           class="activity-grid-container"
@@ -164,7 +215,7 @@
             class="btn"
             style="background: var(--primary-color); color: #000"
           >
-            ➕ Создать собственный челлендж
+            Создать собственный челлендж
           </button>
         </div>
 

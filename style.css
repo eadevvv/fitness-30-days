@@ -392,3 +392,38 @@ main {
 .switch input:checked + .slider:before {
   transform: translateX(22px);
 }
+
+.badge-card {
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+  transition: transform 0.2s;
+  opacity: 0.4; /* Заблокированная по умолчанию */
+  filter: grayscale(100%);
+}
+.badge-card.unlocked {
+  opacity: 1;
+  filter: grayscale(0%);
+  border-color: var(--primary-color);
+  background: linear-gradient(145deg, #1f1f1f, #15252a);
+}
+.badge-icon {
+  font-size: 28px;
+  margin-bottom: 4px;
+  display: block;
+}
+.badge-title {
+  font-size: 12px;
+  font-weight: bold;
+  color: #fff;
+  display: block;
+}
+.badge-desc {
+  font-size: 10px;
+  color: var(--text-muted);
+  line-height: 1.2;
+  margin-top: 2px;
+  display: block;
+}

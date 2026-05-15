@@ -100,6 +100,7 @@ function initTabs() {
       if (targetTabId === "tab-progress") {
         renderProgressChart();
         renderActivityGrid(); // ДОБАВЛЕНИЕ: перерисовываем календарь
+        renderAchievements(); // Инициализация ачивок
       }
     });
   });
@@ -109,14 +110,17 @@ async function loadData() {
   try {
     // Проверяем, есть ли кастомная локальная структура челленджей
     const localChallenges = localStorage.getItem("fitness_pwa_challenges");
-    
+
     if (localChallenges) {
       appData.challenges = JSON.parse(localChallenges);
     } else {
       // Если локальной копии нет — качаем дефолтный data.json
       const response = await fetch("./data.json");
       appData = await response.json();
-      localStorage.setItem("fitness_pwa_challenges", JSON.stringify(appData.challenges));
+      localStorage.setItem(
+        "fitness_pwa_challenges",
+        JSON.stringify(appData.challenges),
+      );
     }
 
     const stored = localStorage.getItem("fitness_pwa_progress");
@@ -142,6 +146,8 @@ async function loadData() {
 }
 
 function initDefaultProgress() {
+  if (!userProgress.favorites) userProgress.favorites = [];
+
   userProgress = {
     streak: 0,
     lastActivityDate: null,
@@ -206,21 +212,20 @@ function updateStreakCounter() {
 
 // Нативная функция синтеза речи (работает офлайн на смартфонах)
 function speakText(text) {
-  if (!('speechSynthesis' in window)) return; // Проверка поддержки браузером
+  if (!("speechSynthesis" in window)) return; // Проверка поддержки браузером
 
-  if (userProgress.voiceEnabled === false) return; 
-  
+  if (userProgress.voiceEnabled === false) return;
+
   // Перед тем как сказать новое, принудительно прерываем прошлую затянувшуюся фразу
   window.speechSynthesis.cancel();
-  
+
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = 'ru-RU'; // Жестко выставляем русский языковой пакет
-  utterance.rate = 1.0;     // Скорость речи (1.0 — стандартная)
-  utterance.pitch = 1.0;    // Тональность голоса
-  
+  utterance.lang = "ru-RU"; // Жестко выставляем русский языковой пакет
+  utterance.rate = 1.0; // Скорость речи (1.0 — стандартная)
+  utterance.pitch = 1.0; // Тональность голоса
+
   window.speechSynthesis.speak(utterance);
 }
-
 
 function playSystemBeep(frequency = 800, duration = 0.2) {
   try {
@@ -279,70 +284,87 @@ function renderWorkouts() {
     "active-challenges-shortcut",
   );
   const shortcutList = document.getElementById("shortcut-list");
+  const favSection = document.getElementById("favorites-challenges-section");
+  const favList = document.getElementById("favorites-list");
 
-  // Очищаем все контейнеры перед новой отрисовкой
   container.innerHTML = "";
   shortcutList.innerHTML = "";
+  favList.innerHTML = "";
   shortcutContainer.style.display = "none";
+  favSection.style.display = "none";
 
-  // === ЭТАП 1: ГЕНЕРАЦИЯ БЛОКА БЫСТРОГО ДОСТУПА ===
-  let hasActiveShortcuts = false;
+  if (!userProgress.favorites) userProgress.favorites = [];
 
-  appData.challenges.forEach((ch) => {
+  // Вспомогательная функция сборки карточки (DRY оптимизация)
+  function createCardHTML(ch, isFavView = false) {
     const prog = userProgress[ch.id] || { currentDay: 1 };
+    const isCompleted = prog.currentDay > 30;
+    const todayTarget = isCompleted ? "" : ch.days[String(prog.currentDay)];
+    const isRest = todayTarget === "rest";
+    const isFav = userProgress.favorites.includes(ch.id);
 
-    // Челлендж считается начатым, если день больше 1, но еще не превысил 30 дней
-    if (prog.currentDay > 1 && prog.currentDay <= 30) {
-      hasActiveShortcuts = true;
+    let displayTarget = todayTarget;
+    if (!isCompleted && !isRest && String(todayTarget).includes("-")) {
+      displayTarget = String(todayTarget).replace(/-/g, " - ") + ` ${ch.unit}`;
+    } else if (!isCompleted && !isRest) {
+      displayTarget = `${todayTarget} ${ch.unit}`;
+    } else if (isRest) {
+      displayTarget = "День восстановления";
+    }
 
-      const todayTarget = ch.days[String(prog.currentDay)];
-      const isRest = todayTarget === "rest";
+    const card = document.createElement("div");
+    card.className = "card";
+    if (isFavView) card.style.borderColor = "#ffcc00";
 
-      let displayTarget = todayTarget;
-      if (!isRest && String(todayTarget).includes("-")) {
-        displayTarget =
-          String(todayTarget).replace(/-/g, " - ") + ` ${ch.unit}`;
-      } else if (!isRest) {
-        displayTarget = `${todayTarget} ${ch.unit}`;
-      } else {
-        displayTarget = "День восстановления";
+    card.innerHTML = `
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
+        <h3 style="font-size: 16px; max-width: 80%;">${ch.title}</h3>
+        <button onclick="toggleFavorite('${ch.id}', event)" style="background:none; border:none; font-size:18px; cursor:pointer; padding:0 4px; outline:none;">
+          ${isFav ? "⭐" : "☆"}
+        </button>
+      </div>
+      ${
+        isCompleted
+          ? `<p style="color:var(--success-color); font-weight:bold;">🏆 Челлендж пройден!</p>`
+          : `<p>Шаг: <strong>День ${prog.currentDay} из 30</strong></p>
+         <p>Цель: <strong style="color: ${isRest ? "var(--success-color)" : "var(--primary-color)"}">${displayTarget}</strong></p>
+         <button class="btn" style="margin-top:10px;" onclick="startWorkout('${ch.id}', ${prog.currentDay}, '${todayTarget}', '${ch.category}')">
+           ${isRest ? "Пропустить отдых" : "Начать"}
+         </button>`
       }
+    `;
+    return card;
+  }
 
-      // Создаем компактную карточку для быстрого доступа
-      const card = document.createElement("div");
-      card.className = "card";
-      card.style.borderColor = "var(--primary-color)"; // Выделяем рамку бирюзовым цветом
-      card.style.background = "linear-gradient(145deg, #1f1f1f, #1a1a1a)";
-
-      card.innerHTML = `
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <h3 style="font-size: 15px; max-width: 70%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${ch.title}</h3>
-            <span style="font-size: 11px; background: rgba(0, 221, 255, 0.1); color: var(--primary-color); padding: 2px 6px; border-radius: 4px; font-weight: bold;">
-              День ${prog.currentDay}/30
-            </span>
-          </div>
-          <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
-            Цель на сегодня: <strong style="color: ${isRest ? "var(--success-color)" : "#fff"}">${displayTarget}</strong>
-          </p>
-          <button class="btn" style="padding: 8px 12px; font-size: 13px;" onclick="startWorkout('${ch.id}', ${prog.currentDay}, '${todayTarget}', '${ch.category}')">
-              ${isRest ? "Пропустить отдых" : "Продолжить тренировку"}
-          </button>
-      `;
-      shortcutList.appendChild(card);
+  // Рендеринг блока Избранного
+  appData.challenges.forEach((ch) => {
+    if (userProgress.favorites.includes(ch.id)) {
+      favList.appendChild(createCardHTML(ch, true));
+    }
+    // Рендеринг блока Продолжающихся (кусок вашего прошлого кода)
+    const prog = userProgress[ch.id] || { currentDay: 1 };
+    if (
+      prog.currentDay > 1 &&
+      prog.currentDay <= 30 &&
+      !userProgress.favorites.includes(ch.id)
+    ) {
+      shortcutContainer.style.display = "block";
+      shortcutList.appendChild(createCardHTML(ch));
     }
   });
 
-  // Если нашли хотя бы один начатый челлендж — плавно показываем блок через GSAP
-  if (hasActiveShortcuts) {
-    shortcutContainer.style.display = "block";
+  if (userProgress.favorites.length > 0) {
+    favSection.style.display = "block";
     gsap.fromTo(
-      shortcutContainer,
+      favSection,
       { opacity: 0, y: -10 },
       { opacity: 1, y: 0, duration: 0.3 },
     );
   }
+  if (shortcutList.children.length > 0)
+    shortcutContainer.style.display = "block";
 
-  // === ЭТАП 2: ГЕНЕРАЦИЯ ОСНОВНОГО АККОРДЕОНА КАТЕГОРИЙ ===
+  // === ЭТАП 2: ОСНОВНОЙ АККОРДЕОН (Группировка по ch.group) ===
   const groups = {};
   appData.challenges.forEach((ch) => {
     const groupName = ch.group || "Спорт";
@@ -353,91 +375,61 @@ function renderWorkouts() {
   Object.keys(groups).forEach((groupName) => {
     const wrapper = document.createElement("div");
     wrapper.className = "category-wrapper";
-
     const header = document.createElement("button");
     header.className = "category-header";
     header.innerHTML = `<span>${groupName}</span><span class="category-arrow">▶</span>`;
-
     const content = document.createElement("div");
     content.className = "category-content";
 
     groups[groupName].forEach((ch) => {
-      const prog = userProgress[ch.id] || { currentDay: 1 };
-      const card = document.createElement("div");
-      card.className = "card";
-
-      if (prog.currentDay > 30) {
-        card.innerHTML = `<h3>${ch.title}</h3><p style="color:var(--success-color); font-weight:bold; margin-top:5px;">🏆 Челлендж полностью выполнен!</p>`;
-      } else {
-        const todayTarget = ch.days[String(prog.currentDay)];
-        const isRest = todayTarget === "rest";
-
-        let displayTarget = todayTarget;
-        if (!isRest && String(todayTarget).includes("-")) {
-          displayTarget =
-            String(todayTarget).replace(/-/g, " - ") + ` ${ch.unit}`;
-        } else if (!isRest) {
-          displayTarget = `${todayTarget} ${ch.unit}`;
-        } else {
-          displayTarget = "День восстановления";
-        }
-
-        card.innerHTML = `
-            <h3>${ch.title}</h3>
-            <p>Прогресс: <strong>День ${prog.currentDay} из 30</strong></p>
-            <p>Цель на сегодня: <strong style="color: ${isRest ? "var(--success-color)" : "var(--primary-color)"}">${displayTarget}</strong></p>
-            <button class="btn" style="margin-top:10px;" onclick="startWorkout('${ch.id}', ${prog.currentDay}, '${todayTarget}', '${ch.category}')">
-                ${isRest ? "Пропустить отдых" : "Начать"}
-            </button>
-        `;
-      }
-      content.appendChild(card);
+      content.appendChild(createCardHTML(ch));
     });
 
-    // Анимированная логика аккордеона «один открытый таб»
     header.addEventListener("click", () => {
       const isOpen = content.classList.contains("open");
       const parentContainer = document.getElementById("workout-list");
-
       parentContainer
         .querySelectorAll(".category-content.open")
-        .forEach((openContent) => {
-          if (openContent !== content) {
-            gsap.to(openContent, {
-              height: 0,
-              opacity: 0,
-              duration: 0.3,
-              ease: "power2.inOut",
-            });
-            openContent.classList.remove("open");
-            openContent.previousElementSibling.classList.remove("open");
+        .forEach((c) => {
+          if (c !== content) {
+            gsap.to(c, { height: 0, opacity: 0, duration: 0.3 });
+            c.classList.remove("open");
+            c.previousElementSibling.classList.remove("open");
           }
         });
-
       if (!isOpen) {
         content.classList.add("open");
         header.classList.add("open");
         gsap.fromTo(
           content,
           { height: 0, opacity: 0 },
-          { height: "auto", opacity: 1, duration: 0.4, ease: "power2.out" },
+          { height: "auto", opacity: 1, duration: 0.4 },
         );
       } else {
         content.classList.remove("open");
         header.classList.remove("open");
-        gsap.to(content, {
-          height: 0,
-          opacity: 0,
-          duration: 0.3,
-          ease: "power2.inOut",
-        });
+        gsap.to(content, { height: 0, opacity: 0, duration: 0.3 });
       }
     });
-
     wrapper.appendChild(header);
     wrapper.appendChild(content);
     container.appendChild(wrapper);
   });
+}
+
+// Переключатель состояния Избранного
+function toggleFavorite(id, event) {
+  event.stopPropagation(); // Исключаем срабатывание кликов по родительским блокам
+  if (!userProgress.favorites) userProgress.favorites = [];
+
+  const idx = userProgress.favorites.indexOf(id);
+  if (idx === -1) {
+    userProgress.favorites.push(id);
+  } else {
+    userProgress.favorites.splice(idx, 1);
+  }
+  saveProgress();
+  renderWorkouts();
 }
 
 function renderInfoTab() {
@@ -558,7 +550,8 @@ function renderInfoTab() {
 function renderSettingsResetList() {
   const container = document.getElementById("reset-individual-list");
   if (!container) return;
-  container.innerHTML = '<h4 style="margin: 20px 0 10px 0; font-size:14px; color:var(--text-muted);">Управление программами:</h4>';
+  container.innerHTML =
+    '<h4 style="margin: 20px 0 10px 0; font-size:14px; color:var(--text-muted);">Управление программами:</h4>';
 
   appData.challenges.forEach((ch) => {
     const row = document.createElement("div");
@@ -570,7 +563,7 @@ function renderSettingsResetList() {
     row.style.display = "flex";
     row.style.alignItems = "center";
     row.style.justifyContent = "space-between";
-    
+
     row.innerHTML = `
         <span style="font-size:13px; font-weight:bold; max-width:40%; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${ch.title}</span>
         <div style="display:flex; gap:4px;">
@@ -659,6 +652,22 @@ function startWorkout(id, day, target, category) {
       `;
     }
 
+    if (id.includes("steps")) {
+      displayHtml += `
+      <button id="btn-start-pedometer" class="btn" style="background:#ff9500; color:#fff; margin-bottom:15px; font-size:13px;">
+        🏃 Включить авто-подсчет шагов (В карман)
+      </button>
+      <div id="pedometer-status" style="font-size:12px; color:var(--text-muted); margin-bottom:10px; display:none;">
+        Шагов зафиксировано: <strong id="pedometer-count" style="color:var(--primary-color);">0</strong>
+      </div>
+    `;
+      // Вешаем событие после отрисовки zone.innerHTML
+      setTimeout(() => {
+        const btn = document.getElementById("btn-start-pedometer");
+        if (btn) btn.onclick = () => startNativeStepTracker();
+      }, 50);
+    }
+
     zone.innerHTML = displayHtml;
   } else if (category === "timer") {
     runSimpleTimer(parseInt(target), zone);
@@ -697,11 +706,16 @@ function runComplexTimer(exercises, zone) {
   complexTimeLeft = isBoxing ? 180 : 30;
 
   const tickComplex = () => {
-    const currentEx = complexExercises[complexCurrentIndex] || "Финальное завершение";
+    const currentEx =
+      complexExercises[complexCurrentIndex] || "Финальное завершение";
 
     if (complexStage === "work") {
-      const roundNumber = isBoxing ? Math.floor(complexCurrentIndex / 2) + 1 : complexCurrentIndex + 1;
-      const totalRounds = isBoxing ? Math.ceil(complexExercises.length / 2) : complexExercises.length;
+      const roundNumber = isBoxing
+        ? Math.floor(complexCurrentIndex / 2) + 1
+        : complexCurrentIndex + 1;
+      const totalRounds = isBoxing
+        ? Math.ceil(complexExercises.length / 2)
+        : complexExercises.length;
 
       zone.innerHTML = `
           <div style="font-size:13px; color:var(--text-muted); margin-bottom:4px;">Раунд ${roundNumber} из ${totalRounds}</div>
@@ -709,8 +723,11 @@ function runComplexTimer(exercises, zone) {
           <div style="font-size:56px; color:var(--primary-color); font-variant-numeric: tabular-nums; font-weight:bold;">${formatTime(complexTimeLeft)}</div>
       `;
     } else {
-      const nextExIndex = isBoxing ? complexCurrentIndex + 1 : complexCurrentIndex;
-      const nextExName = complexExercises[nextExIndex] || "Завершение комплекса";
+      const nextExIndex = isBoxing
+        ? complexCurrentIndex + 1
+        : complexCurrentIndex;
+      const nextExName =
+        complexExercises[nextExIndex] || "Завершение комплекса";
 
       zone.innerHTML = `
           <div style="font-size:18px; color:var(--success-color); font-weight:bold; margin-bottom:6px;">ОТДЫХ</div>
@@ -723,7 +740,9 @@ function runComplexTimer(exercises, zone) {
   // Мгновенная отрисовка и ПЕРВОЕ голосовое приветствие при старте тренировки
   tickComplex();
   if (complexExercises[0]) {
-    const startPhrase = isBoxing ? "Начало тренировки. Раунд один." : `Начинаем комплекс. Первое упражнение: ${complexExercises[0]}`;
+    const startPhrase = isBoxing
+      ? "Начало тренировки. Раунд один."
+      : `Начинаем комплекс. Первое упражнение: ${complexExercises[0]}`;
     speakText(startPhrase);
   }
 
@@ -735,7 +754,7 @@ function runComplexTimer(exercises, zone) {
     // === ГОЛОСОВОЙ И ЗВУКОВОЙ ОТСЧЕТ НА ПОСЛЕДНИХ СЕКУНДАХ ===
     if (complexTimeLeft <= 3 && complexTimeLeft > 0) {
       playSystemBeep(350, 0.05); // Пикаем звуком
-      
+
       // Озвучиваем цифры голосом
       if (complexTimeLeft === 3) speakText("Три");
       if (complexTimeLeft === 2) speakText("Две");
@@ -758,12 +777,13 @@ function runComplexTimer(exercises, zone) {
         playSystemBeep(440, 0.5);
         complexStage = "rest";
         complexTimeLeft = isBoxing ? 60 : 10;
-        
+
         // Объявляем отдых и озвучиваем, какое упражнение будет следующим
-        const nextExIndex = isBoxing ? (complexCurrentIndex + 1) : complexCurrentIndex;
+        const nextExIndex = isBoxing
+          ? complexCurrentIndex + 1
+          : complexCurrentIndex;
         const nextExName = complexExercises[nextExIndex] || "финал";
         speakText(`Отдых. Приготовиться к: ${nextExName}`);
-
       } else {
         if (isBoxing) complexCurrentIndex++;
 
@@ -779,10 +799,12 @@ function runComplexTimer(exercises, zone) {
         playSystemBeep(750, 0.5);
         complexStage = "work";
         complexTimeLeft = isBoxing ? 180 : 30;
-        
+
         // Объявляем старт рабочего раунда и зачитываем его название
         const currentExName = complexExercises[complexCurrentIndex];
-        const workPhrase = isBoxing ? `Раунд завершен. Начало следующего раунда.` : `Работаем! Упражнение: ${currentExName}`;
+        const workPhrase = isBoxing
+          ? `Раунд завершен. Начало следующего раунда.`
+          : `Работаем! Упражнение: ${currentExName}`;
         speakText(workPhrase);
       }
     }
@@ -859,7 +881,7 @@ function closeModal() {
     },
   });
 
-  if ('speechSynthesis' in window) {
+  if ("speechSynthesis" in window) {
     window.speechSynthesis.cancel();
   }
 
@@ -880,17 +902,22 @@ function exportProgress() {
   // Собираем комплексный пакет данных
   const backupData = {
     progress: userProgress,
-    challenges: appData.challenges
+    challenges: appData.challenges,
   };
 
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
+  const dataStr =
+    "data:text/json;charset=utf-8," +
+    encodeURIComponent(JSON.stringify(backupData, null, 2));
   const downloadAnchor = document.createElement("a");
   downloadAnchor.setAttribute("href", dataStr);
-  
+
   // Формируем красивое имя файла с текущей датой
   const dateStr = new Date().toLocaleDateString("en-CA");
-  downloadAnchor.setAttribute("download", `fitness_total_backup_${dateStr}.json`);
-  
+  downloadAnchor.setAttribute(
+    "download",
+    `fitness_total_backup_${dateStr}.json`,
+  );
+
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
@@ -905,39 +932,55 @@ function importProgress(e) {
   reader.onload = function (evt) {
     try {
       const importedPackage = JSON.parse(evt.target.result);
-      
+
       // Валидация структуры резервной копии нового образца
-      if (importedPackage && typeof importedPackage === "object" && importedPackage.progress) {
-        
+      if (
+        importedPackage &&
+        typeof importedPackage === "object" &&
+        importedPackage.progress
+      ) {
         // 1. Восстанавливаем прогресс, серии и настройки
         userProgress = importedPackage.progress;
         saveProgress();
-        
+
         // 2. Восстанавливаем кастомную структуру челленджей (если она есть в бэкапе)
-        if (importedPackage.challenges && Array.isArray(importedPackage.challenges)) {
+        if (
+          importedPackage.challenges &&
+          Array.isArray(importedPackage.challenges)
+        ) {
           appData.challenges = importedPackage.challenges;
-          localStorage.setItem("fitness_pwa_challenges", JSON.stringify(appData.challenges));
+          localStorage.setItem(
+            "fitness_pwa_challenges",
+            JSON.stringify(appData.challenges),
+          );
         }
 
         // 3. Синхронизируем состояние элементов интерфейса (тумблеры и списки) с новыми данными
         const toggleVoice = document.getElementById("toggle-voice");
         const selectHours = document.getElementById("select-reminder-hours");
-        if (toggleVoice && userProgress.voiceEnabled !== undefined) toggleVoice.checked = userProgress.voiceEnabled;
-        if (selectHours && userProgress.reminderHours !== undefined) selectHours.value = userProgress.reminderHours;
+        if (toggleVoice && userProgress.voiceEnabled !== undefined)
+          toggleVoice.checked = userProgress.voiceEnabled;
+        if (selectHours && userProgress.reminderHours !== undefined)
+          selectHours.value = userProgress.reminderHours;
 
         // 4. Полностью обновляем все вкладки приложения
         updateStreakCounter();
         renderWorkouts();
         renderInfoTab();
         renderSettingsResetList();
-        
-        if (document.getElementById("tab-progress").classList.contains("active")) {
+
+        if (
+          document.getElementById("tab-progress").classList.contains("active")
+        ) {
           renderProgressChart();
           if (typeof renderActivityGrid === "function") renderActivityGrid();
         }
-        
+
         // Перепланируем напоминания на основе импортированного времени
-        if (Notification.permission === 'granted' && typeof scheduleLocalNotification === "function") {
+        if (
+          Notification.permission === "granted" &&
+          typeof scheduleLocalNotification === "function"
+        ) {
           scheduleLocalNotification();
         }
 
@@ -1049,10 +1092,10 @@ function requestNotificationPermission() {
 
 function scheduleLocalNotification() {
   if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
-     const hours = userProgress.reminderHours || 20;
+    const hours = userProgress.reminderHours || 20;
     navigator.serviceWorker.controller.postMessage({
       action: "scheduleNotification",
-      hours: hours
+      hours: hours,
     });
   }
 }
@@ -1158,15 +1201,16 @@ selectHours.addEventListener("change", (e) => {
 
 // Инициализация событий формы конструктора челленджей
 function initCrudEvents() {
-  document.getElementById("btn-create-challenge").onclick = () => openCrudModal(null);
+  document.getElementById("btn-create-challenge").onclick = () =>
+    openCrudModal(null);
   document.getElementById("btn-crud-close").onclick = closeCrudModal;
   document.getElementById("btn-crud-save").onclick = saveChallenge;
-  
+
   document.getElementById("btn-crud-autofill").onclick = () => {
     const val = document.getElementById("crud-auto-value").value || "10";
     for (let i = 1; i <= 30; i++) {
       const input = document.getElementById(`crud-day-${i}`);
-      if (input) input.value = (i % 4 === 0) ? "rest" : val; // Каждые 4 дня ставим отдых автоматикой
+      if (input) input.value = i % 4 === 0 ? "rest" : val; // Каждые 4 дня ставим отдых автоматикой
     }
   };
 }
@@ -1175,7 +1219,7 @@ function initCrudEvents() {
 function openCrudModal(id) {
   const modal = document.getElementById("challenge-crud-modal");
   const daysContainer = document.getElementById("crud-days-inputs");
-  
+
   // Генерируем 30 полей ввода для дней, если они не были созданы ранее
   daysContainer.innerHTML = "";
   for (let i = 1; i <= 30; i++) {
@@ -1198,9 +1242,9 @@ function openCrudModal(id) {
     document.getElementById("crud-exercises").value = "";
   } else {
     // Режим редактирования
-    const ch = appData.challenges.find(c => c.id === id);
+    const ch = appData.challenges.find((c) => c.id === id);
     if (!ch) return;
-    
+
     document.getElementById("crud-modal-title").innerText = "Редактирование";
     document.getElementById("crud-challenge-id").value = ch.id;
     document.getElementById("crud-title").value = ch.title;
@@ -1208,15 +1252,22 @@ function openCrudModal(id) {
     document.getElementById("crud-desc").value = ch.description || "";
     document.getElementById("crud-category").value = ch.category;
     document.getElementById("crud-unit").value = ch.unit;
-    document.getElementById("crud-exercises").value = ch.exercises ? ch.exercises.join(", ") : "";
-    
+    document.getElementById("crud-exercises").value = ch.exercises
+      ? ch.exercises.join(", ")
+      : "";
+
     for (let i = 1; i <= 30; i++) {
-      document.getElementById(`crud-day-${i}`).value = ch.days[String(i)] || "10";
+      document.getElementById(`crud-day-${i}`).value =
+        ch.days[String(i)] || "10";
     }
   }
-  
+
   modal.classList.add("active");
-  gsap.fromTo("#challenge-crud-modal .modal-content", { scale: 0.8, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.25 });
+  gsap.fromTo(
+    "#challenge-crud-modal .modal-content",
+    { scale: 0.8, opacity: 0 },
+    { scale: 1, opacity: 1, duration: 0.25 },
+  );
 }
 
 function closeCrudModal() {
@@ -1232,25 +1283,43 @@ function saveChallenge() {
   const category = document.getElementById("crud-category").value;
   const unit = document.getElementById("crud-unit").value.trim() || "раз";
   const exRaw = document.getElementById("crud-exercises").value;
-  
-  if (!title) { alert("Введите название челленджа!"); return; }
 
-  const exercises = exRaw ? exRaw.split(",").map(e => e.trim()).filter(e => e.length > 0) : [];
-  
+  if (!title) {
+    alert("Введите название челленджа!");
+    return;
+  }
+
+  const exercises = exRaw
+    ? exRaw
+        .split(",")
+        .map((e) => e.trim())
+        .filter((e) => e.length > 0)
+    : [];
+
   const days = {};
   for (let i = 1; i <= 30; i++) {
-    days[String(i)] = document.getElementById(`crud-day-${i}`).value.trim() || "10";
+    days[String(i)] =
+      document.getElementById(`crud-day-${i}`).value.trim() || "10";
   }
 
   if (!id) {
     // Генерация нового уникального ID
     const newId = "custom_" + Date.now();
-    const newChallenge = { id: newId, title, group, description: desc, category, unit, exercises, days };
+    const newChallenge = {
+      id: newId,
+      title,
+      group,
+      description: desc,
+      category,
+      unit,
+      exercises,
+      days,
+    };
     appData.challenges.push(newChallenge);
     userProgress[newId] = { currentDay: 1, history: Array(30).fill(0) };
   } else {
     // Обновление существующего
-    const ch = appData.challenges.find(c => c.id === id);
+    const ch = appData.challenges.find((c) => c.id === id);
     if (ch) {
       ch.title = title;
       ch.group = group;
@@ -1263,9 +1332,12 @@ function saveChallenge() {
   }
 
   // Сохраняем измененную структуру челленджей и прогресс в кэш устройства
-  localStorage.setItem("fitness_pwa_challenges", JSON.stringify(appData.challenges));
+  localStorage.setItem(
+    "fitness_pwa_challenges",
+    JSON.stringify(appData.challenges),
+  );
   saveProgress();
-  
+
   renderWorkouts();
   renderInfoTab();
   renderSettingsResetList();
@@ -1275,21 +1347,211 @@ function saveChallenge() {
 
 // Удаление челленджа из базы
 function deleteChallenge(id) {
-  const ch = appData.challenges.find(c => c.id === id);
+  const ch = appData.challenges.find((c) => c.id === id);
   if (!ch) return;
-  
-  if (confirm(`Вы действительно хотите навсегда УДАЛИТЬ челлендж "${ch.title}" и всю его историю?`)) {
+
+  if (
+    confirm(
+      `Вы действительно хотите навсегда УДАЛИТЬ челлендж "${ch.title}" и всю его историю?`,
+    )
+  ) {
     // Удаляем из структуры челленджей
-    appData.challenges = appData.challenges.filter(c => c.id !== id);
-    localStorage.setItem("fitness_pwa_challenges", JSON.stringify(appData.challenges));
-    
+    appData.challenges = appData.challenges.filter((c) => c.id !== id);
+    localStorage.setItem(
+      "fitness_pwa_challenges",
+      JSON.stringify(appData.challenges),
+    );
+
     // Чистим логи прогресса по этому ID
     if (userProgress[id]) delete userProgress[id];
     saveProgress();
-    
+
     renderWorkouts();
     renderInfoTab();
     renderSettingsResetList();
     alert("Челлендж удален.");
   }
 }
+
+const AC_LIST = [
+  {
+    id: "first_step",
+    icon: "🌱",
+    title: "Первый шаг",
+    desc: "Завершите 1-й день любого челленджа",
+  },
+  {
+    id: "iron_week",
+    icon: "🛡️",
+    title: "Железная неделя",
+    desc: "Удерживайте серию активности от 7 дней",
+  },
+  {
+    id: "halfway",
+    icon: "⚡",
+    title: "Экватор",
+    desc: "Дойдите до 15-го дня в любой программе",
+  },
+  {
+    id: "conqueror",
+    icon: "👑",
+    title: "Триумфатор",
+    desc: "Полностью пройдите хотя бы 1 челлендж",
+  },
+  {
+    id: "creator",
+    icon: "🛠️",
+    title: "Инженер",
+    desc: "Создайте свой кастомный челлендж",
+  },
+];
+
+function renderAchievements() {
+  const container = document.getElementById("achievements-list");
+  if (!container) return;
+  container.innerHTML = "";
+
+  // Проверки условий
+  let hasFirstStep = false;
+  let hasHalfway = false;
+  let hasConqueror = false;
+  let hasCreator = appData.challenges.some((c) => c.id.startsWith("custom_"));
+
+  appData.challenges.forEach((ch) => {
+    const prog = userProgress[ch.id] || {
+      currentDay: 1,
+      history: Array(30).fill(0),
+    };
+    if (prog.currentDay > 1) hasFirstStep = true;
+    if (prog.currentDay >= 15) hasHalfway = true;
+    if (prog.currentDay > 30) hasConqueror = true;
+  });
+
+  const unlockedIds = [];
+  if (hasFirstStep) unlockedIds.push("first_step");
+  if (userProgress.streak >= 7) unlockedIds.push("iron_week");
+  if (hasHalfway) unlockedIds.push("halfway");
+  if (hasConqueror) unlockedIds.push("conqueror");
+  if (hasCreator) unlockedIds.push("creator");
+
+  AC_LIST.forEach((ac) => {
+    const isUnlocked = unlockedIds.includes(ac.id);
+    const card = document.createElement("div");
+    card.className = `badge-card ${isUnlocked ? "unlocked" : ""}`;
+    card.innerHTML = `
+      <span class="badge-icon">${ac.icon}</span>
+      <span class="badge-title">${ac.title}</span>
+      <span class="badge-desc">${ac.desc}</span>
+    `;
+    container.appendChild(card);
+  });
+
+  gsap.fromTo(
+    ".badge-card.unlocked",
+    { scale: 0.8, rotateY: 90 },
+    {
+      scale: 1,
+      rotateY: 0,
+      duration: 0.4,
+      stagger: 0.05,
+      ease: "back.out(1.2)",
+    },
+  );
+}
+
+let sensorInstance = null;
+let stepCount = 0;
+let lastMagnitude = 0;
+let isStepCooldown = false;
+
+function startNativeStepTracker() {
+  const statusDiv = document.getElementById("pedometer-status");
+  const countLabel = document.getElementById("pedometer-count");
+  const btn = document.getElementById("btn-start-pedometer");
+
+  if (!("LinearAccelerationSensor" in window)) {
+    alert(
+      "Ваш смартфон или браузер не поддерживает прямое чтение датчиков ускорения. Используйте ручной ввод.",
+    );
+    return;
+  }
+
+  // Запрашиваем права на работу с датчиками движения (требование современных ОС)
+  Promise.all([navigator.permissions.query({ name: "accelerometer" })]).then(
+    (results) => {
+      if (results[0].state === "denied") {
+        alert(
+          "Доступ к датчикам движения заблокирован в настройках конфиденциальности.",
+        );
+        return;
+      }
+
+      stepCount = 0;
+      statusDiv.style.display = "block";
+      btn.innerText = "🛑 Остановить шагомер";
+      btn.style.background = "var(--danger-color)";
+
+      // Переопределяем кнопку на остановку трекера при повторном клике
+      btn.onclick = () => stopNativeStepTracker();
+
+      // Запускаем сенсор с частотой обновления 60 Гц
+      sensorInstance = new LinearAccelerationSensor({ frequency: 60 });
+
+      sensorInstance.addEventListener("reading", () => {
+        // Вычисляем векторную величину ускорения (магнитуду) по трем осям X, Y, Z
+        const accX = sensorInstance.x;
+        const accY = sensorInstance.y;
+        const accZ = sensorInstance.z;
+        const magnitude = Math.sqrt(accX * accX + accY * accY + accZ * accZ);
+
+        // Алгоритм Пикового порога: всплеск ускорения больше 11.5 м/с² распознается как шаг
+        if (
+          magnitude > 11.5 &&
+          !isStepCooldown &&
+          magnitude - lastMagnitude > 2
+        ) {
+          stepCount++;
+          if (countLabel) countLabel.innerText = stepCount;
+
+          // Включаем виброотклик смартфона (0.05 сек) на каждый зафиксированный шаг для фидбека
+          if ("vibrate" in navigator) navigator.vibrate(50);
+
+          // Коллдаун 350мс, чтобы исключить ложные двойные срабатывания при одном шаге
+          isStepCooldown = true;
+          setTimeout(() => {
+            isStepCooldown = false;
+          }, 350);
+        }
+        lastMagnitude = magnitude;
+      });
+
+      sensorInstance.addEventListener("error", (event) => {
+        console.error(`Ошибка сенсора: ${event.error.name}`);
+      });
+
+      sensorInstance.start();
+      speakText("Шагомер активирован. Положите телефон в карман.");
+    },
+  );
+}
+
+function stopNativeStepTracker() {
+  if (sensorInstance) {
+    sensorInstance.stop();
+    sensorInstance = null;
+  }
+  const btn = document.getElementById("btn-start-pedometer");
+  if (btn) {
+    btn.innerText = "🏃 Включить авто-подсчет шагов (В карман)";
+    btn.style.background = "#ff9500";
+    btn.onclick = () => startNativeStepTracker();
+  }
+  speakText(`Шагомер остановлен. Зафиксировано ${stepCount} шагов.`);
+}
+
+// Интегрируем авто-сброс сенсора в общую функцию closeModal
+const originalCloseModal = closeModal;
+closeModal = function () {
+  stopNativeStepTracker(); // Глушим сенсоры, чтобы они не высаживали батарею в фоне
+  if (typeof originalCloseModal === "function") originalCloseModal();
+};
