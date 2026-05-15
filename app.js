@@ -137,6 +137,11 @@ function initDefaultProgress() {
   appData.challenges.forEach((ch) => {
     userProgress[ch.id] = { currentDay: 1, history: Array(30).fill(0) };
   });
+
+  if (typeof scheduleLocalNotification === "function") {
+    scheduleLocalNotification();
+  }
+
   saveProgress();
 }
 
@@ -290,36 +295,49 @@ function renderWorkouts() {
       content.appendChild(card);
     });
 
-        header.addEventListener("click", () => {
+    header.addEventListener("click", () => {
       const isOpen = content.classList.contains("open");
       const parentContainer = document.getElementById("workout-list");
 
       // 1. Сначала плавно ЗАКРЫВАЕМ все остальные открытые категории
-      parentContainer.querySelectorAll('.category-content.open').forEach(openContent => {
-        if (openContent !== content) {
-          gsap.to(openContent, { height: 0, opacity: 0, duration: 0.3, ease: "power2.inOut" });
-          openContent.classList.remove('open');
-          // Находим кнопку этой категории и убираем класс open у стрелочки
-          openContent.previousElementSibling.classList.remove('open');
-        }
-      });
+      parentContainer
+        .querySelectorAll(".category-content.open")
+        .forEach((openContent) => {
+          if (openContent !== content) {
+            gsap.to(openContent, {
+              height: 0,
+              opacity: 0,
+              duration: 0.3,
+              ease: "power2.inOut",
+            });
+            openContent.classList.remove("open");
+            // Находим кнопку этой категории и убираем класс open у стрелочки
+            openContent.previousElementSibling.classList.remove("open");
+          }
+        });
 
       // 2. Управляем текущей выбранной категорией
       if (!isOpen) {
         content.classList.add("open");
         header.classList.add("open");
-        
+
         // Мгновенно включаем авто-высоту, замеряем её и анимируем от 0 до оригинального размера
-        gsap.fromTo(content, 
+        gsap.fromTo(
+          content,
           { height: 0, opacity: 0 },
-          { height: "auto", opacity: 1, duration: 0.4, ease: "power2.out" }
+          { height: "auto", opacity: 1, duration: 0.4, ease: "power2.out" },
         );
       } else {
         content.classList.remove("open");
         header.classList.remove("open");
-        
+
         // Плавно схлопываем текущую категорию до 0
-        gsap.to(content, { height: 0, opacity: 0, duration: 0.3, ease: "power2.inOut" });
+        gsap.to(content, {
+          height: 0,
+          opacity: 0,
+          duration: 0.3,
+          ease: "power2.inOut",
+        });
       }
     });
 
@@ -395,33 +413,46 @@ function renderInfoTab() {
       content.appendChild(card);
     });
 
-        header.addEventListener("click", () => {
+    header.addEventListener("click", () => {
       const isOpen = content.classList.contains("open");
       const parentContainer = document.getElementById("info-list");
 
       // 1. Плавно ЗАКРЫВАЕМ все остальные открытые категории в разделе Инфо
-      parentContainer.querySelectorAll('.category-content.open').forEach(openContent => {
-        if (openContent !== content) {
-          gsap.to(openContent, { height: 0, opacity: 0, duration: 0.3, ease: "power2.inOut" });
-          openContent.classList.remove('open');
-          openContent.previousElementSibling.classList.remove('open');
-        }
-      });
+      parentContainer
+        .querySelectorAll(".category-content.open")
+        .forEach((openContent) => {
+          if (openContent !== content) {
+            gsap.to(openContent, {
+              height: 0,
+              opacity: 0,
+              duration: 0.3,
+              ease: "power2.inOut",
+            });
+            openContent.classList.remove("open");
+            openContent.previousElementSibling.classList.remove("open");
+          }
+        });
 
       // 2. Управляем текущей категорией в Инфо
       if (!isOpen) {
         content.classList.add("open");
         header.classList.add("open");
-        
-        gsap.fromTo(content, 
+
+        gsap.fromTo(
+          content,
           { height: 0, opacity: 0 },
-          { height: "auto", opacity: 1, duration: 0.4, ease: "power2.out" }
+          { height: "auto", opacity: 1, duration: 0.4, ease: "power2.out" },
         );
       } else {
         content.classList.remove("open");
         header.classList.remove("open");
-        
-        gsap.to(content, { height: 0, opacity: 0, duration: 0.3, ease: "power2.inOut" });
+
+        gsap.to(content, {
+          height: 0,
+          opacity: 0,
+          duration: 0.3,
+          ease: "power2.inOut",
+        });
       }
     });
 
@@ -670,6 +701,10 @@ function finishWorkout() {
     saveProgress();
     updateStreakCounter();
     renderWorkouts();
+
+    if (typeof scheduleLocalNotification === "function") {
+      scheduleLocalNotification();
+    }
   }
   closeModal();
 }
