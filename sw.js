@@ -60,14 +60,14 @@ self.addEventListener('message', e => {
 
     // Проверяем экспериментальную поддержку локальных триггеров (Chrome/Android PWA)
     if ('showTrigger' in Notification.prototype) {
-      options.showTrigger = new TimestampTrigger(Date.now() + 5000); // Ровно через 22 часа
+      options.showTrigger = new TimestampTrigger(Date.now() + 22 * 60 * 60 * 1000); // Ровно через 22 часа
       self.registration.showNotification(title, options);
     } else {
       // Резервный надежный вариант для iOS PWA: взводим таймер в памяти воркера, 
       // но дополнительно дублируем проверку при каждом запуске приложения пользователем
       setTimeout(() => {
         self.registration.showNotification(title, options);
-      }, 5000);
+      }, 22 * 60 * 60 * 1000);
     }
   }
 });
